@@ -689,6 +689,20 @@
 
   /* ---------- settings / login / user management ---------- */
   .settings-panel{ max-width:460px; }
+  .ger-panel{ max-width:980px; }
+  .ger-scroll{ overflow:auto; max-height:calc(100vh - 300px); }
+  .ger-tab{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  .ger-tab th{ position:sticky; top:0; background:var(--surface-raised); font-size:11px; font-weight:600; color:var(--text-secondary); padding:8px; border-bottom:1px solid var(--border); text-align:center; white-space:nowrap; }
+  .ger-tab th:first-child{ text-align:left; }
+  .ger-tab td{ padding:8px; border-bottom:1px solid var(--grid); text-align:center; }
+  .ger-tab td.ger-nome{ text-align:left; min-width:200px; }
+  .ger-nome span{ display:block; font-size:11px; color:var(--text-muted); }
+  .ger-tab input{ width:17px; height:17px; cursor:pointer; accent-color:var(--s1); }
+  .ger-tab input:disabled{ cursor:default; }
+  .ger-reset{ background:none; border:0; padding:2px 0 0; font:inherit; font-size:11px; color:var(--s1); cursor:pointer; text-decoration:underline; text-align:left; }
+  .aviso-sem-menus{ padding:40px 20px; text-align:center; color:var(--text-secondary); }
+  .tab-btn[hidden], .aviso-sem-menus[hidden]{ display:none; }
+  body.sem-menus .tab-panel{ display:none !important; }
   .settings-section{ margin-bottom:20px; }
   .settings-section:last-child{ margin-bottom:0; }
   .settings-section h3{ font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:var(--text-muted); margin:0 0 10px; }
@@ -871,8 +885,9 @@
     <button type="button" class="tab-btn" data-tab="dsr" role="tab" aria-selected="false">DSR</button>
     <button type="button" class="tab-btn" data-tab="feriado" role="tab" aria-selected="false">Feriados</button>
     <button type="button" class="tab-btn" data-tab="apresentacao" role="tab" aria-selected="false">Apresentação</button>
-    <button type="button" class="tab-btn" data-tab="escala5x2" role="tab" aria-selected="false">Escala 5X2</button>
+    <button type="button" class="tab-btn" data-tab="escala5x2" role="tab" aria-selected="false" hidden>Escala 5X2</button>
   </nav>
+  <p class="aviso-sem-menus" id="aviso-sem-menus" hidden>Nenhum menu liberado para este acesso. Entre com seu usuário em Configurações ou fale com o Administrador.</p>
 
   <div id="tab-infracoes" class="tab-panel active">
 
@@ -1402,6 +1417,13 @@ window.painelEscalaSync = {
   disponivel(){ return !!sb; },
   podeGravar(){ return !!tokenFotos() && (isAdmin() || isGA()); },
   async ler(){
+    const r = await withTimeout(sb.rpc('escala5x2_ler', { p_token: tokenFotos() || '' }), 15000, 'ler escala 5x2');
+    if (!r.error) {
+      if (!r.data || !r.data.ok) throw new Error((r.data && r.data.erro) || 'recusado');
+      return r.data.linhas || [];
+    }
+    if (!rpcNaoExiste(r.error)) throw r.error;
+    // servidor ainda sem supabase_menus_usuarios.sql: leitura antiga
     const { data, error } = await withTimeout(sb.from('escala5x2_estado').select('chave,dados,autor,atualizado_em'), 15000, 'ler escala 5x2');
     if (error) throw error;
     return data || [];
@@ -1415,6 +1437,113 @@ window.painelEscalaSync = {
     return data;
   }
 };
+/* ---------------- quem vê quais menus (pedido do usuário, 2026-12-16) ----------------
+   Admin vê tudo e define, no Gerenciador de usuários, os menus do Usuário Padrão (sem login), dos
+   GAs em geral e de cada GA. A configuração fica no servidor (supabase_menus_usuarios.sql). Enquanto
+   ela não chega, vale o padrão seguro: Escala 5X2 só para Admin. */
+const MENUS = [['infracoes','Infrações'],['bh','Banco de Horas'],['dsr','DSR'],['feriado','Feriados'],['apresentacao','Apresentação'],['escala5x2','Escala 5X2']];
+const MENUS_PADRAO = MENUS.map(m => m[0]).filter(id => id !== 'escala5x2');
+const STORAGE_MENUS = 'painelInfracoes.menus.v1';
+const PERM = { quem: null, menus: MENUS_PADRAO.slice(), config: null, usuarios: [], semServidor: false };
+const rpcNaoExiste = e => !!e && (e.code === 'PGRST202' || e.code === '42883');
+function podeVerMenu(id){ return isAdmin() || PERM.menus.includes(id); }
+window.painelPodeVerMenu = podeVerMenu;
+function aplicarMenus(){
+  const quem = (AUTH.currentRole || '') + '|' + (AUTH.currentUser || '');
+  if (PERM.quem !== quem) { // trocou de usuário: nunca herda os menus de quem estava antes
+    PERM.quem = quem; PERM.menus = MENUS_PADRAO.slice(); PERM.config = null; PERM.usuarios = [];
+    try { const c = JSON.parse(localStorage.getItem(STORAGE_MENUS) || 'null'); if (c && c.quem === quem && Array.isArray(c.menus)) PERM.menus = c.menus; } catch(e) {}
+  }
+  const btns = [...document.querySelectorAll('.tab-btn')];
+  btns.forEach(b => { b.hidden = !podeVerMenu(b.dataset.tab); });
+  document.getElementById('apresentacao-btn').style.display = podeVerMenu('apresentacao') ? '' : 'none';
+  if (!podeVerMenu('escala5x2')) { const f = document.getElementById('escala5x2-frame'); if (f.getAttribute('src')) f.removeAttribute('src'); }
+  const livres = btns.filter(b => !b.hidden);
+  document.body.classList.toggle('sem-menus', !livres.length);
+  document.getElementById('aviso-sem-menus').hidden = !!livres.length;
+  if (livres.length && !podeVerMenu(activeTab)) livres[0].click();
+}
+async function carregarMenus(){
+  if (!sb) return;
+  const quem = PERM.quem;
+  try {
+    const { data, error } = await withTimeout(sb.rpc('painel_menus_ler', { p_token: tokenFotos() }), 10000, 'ler menus');
+    if (quem !== PERM.quem) return; // trocou de usuário no meio do caminho
+    if (error) { PERM.semServidor = rpcNaoExiste(error); return; }
+    if (!data || !data.ok || !Array.isArray(data.menus)) return;
+    PERM.semServidor = false;
+    PERM.menus = data.menus; PERM.config = data.config || null; PERM.usuarios = data.usuarios || [];
+    try { localStorage.setItem(STORAGE_MENUS, JSON.stringify({ quem, menus: PERM.menus })); } catch(e) {}
+    aplicarMenus();
+  } catch(e) { console.warn('Não foi possível ler os menus liberados.', e); }
+}
+// Gerenciador de usuários: 1 linha por usuário, 1 coluna por menu
+async function abrirGerenciadorUsuarios(){
+  if (!isAdmin()) return;
+  let ov = document.getElementById('gerenciador-overlay');
+  if (!ov) {
+    ov = document.createElement('div'); ov.className = 'modal-overlay'; ov.id = 'gerenciador-overlay';
+    ov.innerHTML = '<div class="modal-panel ger-panel" role="dialog" aria-modal="true" aria-labelledby="ger-titulo"><div class="modal-head"><div><div class="m-name" id="ger-titulo">Gerenciador de usuários</div><div class="m-sub">Marque os menus que cada um pode ver</div></div><button type="button" class="modal-close" aria-label="Fechar">✕</button></div><div class="modal-body" id="ger-body"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('.modal-close')) ov.classList.remove('show'); });
+  }
+  ov.classList.add('show');
+  const body = document.getElementById('ger-body');
+  body.innerHTML = '<p class="settings-note">Carregando usuários…</p>';
+  await carregarMenus();
+  if (!PERM.config) {
+    body.innerHTML = '<p class="settings-note">' + (PERM.semServidor
+      ? 'Falta ativar no servidor: rode o arquivo <code>supabase_menus_usuarios.sql</code> no SQL Editor do Supabase. Até lá, a Escala 5X2 aparece só para o Administrador.'
+      : 'Não foi possível ler os usuários. Saia e entre de novo como Administrador e tente outra vez.') + '</p>';
+    return;
+  }
+  const cfg = JSON.parse(JSON.stringify(PERM.config));
+  cfg.usuarios = cfg.usuarios || {};
+  const gas = PERM.usuarios.filter(u => u.role === 'ga');
+  const admins = [...new Set([AUTH.currentUser, ...PERM.usuarios.filter(u => u.role === 'admin').map(u => u.username)])];
+  const ordem = l => MENUS.map(m => m[0]).filter(id => l.includes(id));
+  const desenhar = () => {
+    const linha = (tipo, chave, nome, sub, lista, extra) => '<tr><td class="ger-nome"><b>' + esc(nome) + '</b><span>' + esc(sub) + '</span>' + (extra || '') + '</td>' +
+      MENUS.map(([id, rot]) => '<td><input type="checkbox" data-tipo="' + tipo + '" data-chave="' + esc(chave) + '" data-menu="' + id + '"' + (lista.includes(id) ? ' checked' : '') + (tipo === 'admin' ? ' disabled' : '') + ' aria-label="' + esc(nome + ': ' + rot) + '"></td>').join('') + '</tr>';
+    body.innerHTML = '<div class="ger-scroll"><table class="ger-tab"><thead><tr><th>Usuário</th>' + MENUS.map(m => '<th>' + m[1] + '</th>').join('') + '</tr></thead><tbody>' +
+      linha('admin', '', 'Administradores', admins.join(', ') + ' · veem tudo', MENUS.map(m => m[0])) +
+      linha('padrao', '', 'Usuário Padrão', 'quem abre o painel sem entrar', cfg.padrao || []) +
+      linha('ga', '', 'Todos os GAs', 'vale para quem não tem ajuste próprio', cfg.ga || []) +
+      gas.map(u => { const k = u.username.toLowerCase(), proprio = cfg.usuarios[k];
+        return linha('usuario', k, u.username, u.ga_nome || '', proprio || cfg.ga || [], proprio ? '<button type="button" class="ger-reset" data-reset="' + esc(k) + '">Ajuste próprio · voltar ao padrão dos GAs</button>' : ''); }).join('') +
+      '</tbody></table></div><p class="settings-note" style="margin:12px 0">Para cadastrar ou remover usuários, use as listas em Configurações.</p>' +
+      '<div class="settings-btn-row"><button type="button" class="he-btn primary" id="ger-salvar">Salvar permissões</button></div><div class="login-error" id="ger-erro" role="status"></div>';
+  };
+  desenhar();
+  body.onchange = e => {
+    const c = e.target.closest('input[data-menu]'); if (!c) return;
+    const { tipo, chave, menu } = c.dataset;
+    const base = tipo === 'usuario' ? (cfg.usuarios[chave] || cfg.ga || []) : (cfg[tipo] || []);
+    const nova = ordem(c.checked ? [...base, menu] : base.filter(x => x !== menu));
+    if (tipo === 'usuario') cfg.usuarios[chave] = nova; else cfg[tipo] = nova;
+    const rol = body.querySelector('.ger-scroll').scrollTop; desenhar(); body.querySelector('.ger-scroll').scrollTop = rol;
+    const foco = [...body.querySelectorAll('input[data-menu]')].find(x => x.dataset.tipo === tipo && x.dataset.chave === chave && x.dataset.menu === menu); if (foco) foco.focus();
+  };
+  body.onclick = async e => {
+    const r = e.target.closest('[data-reset]');
+    if (r) { delete cfg.usuarios[r.dataset.reset]; desenhar(); return; }
+    const b = e.target.closest('#ger-salvar'); if (!b) return;
+    const err = document.getElementById('ger-erro'); err.textContent = ''; b.disabled = true;
+    const existem = new Set(gas.map(u => u.username.toLowerCase()));
+    Object.keys(cfg.usuarios).forEach(k => { if (!existem.has(k)) delete cfg.usuarios[k]; }); // ajuste de usuário já removido
+    try {
+      const { data, error } = await withTimeout(sb.rpc('painel_menus_salvar', { p_token: tokenFotos(), p_config: cfg }), 15000, 'salvar menus');
+      if (error) throw error;
+      if (!data || !data.ok) throw new Error((data && data.erro) || 'recusado');
+      await carregarMenus();
+      showToast('Permissões salvas. Cada usuário vê a mudança ao recarregar o painel.');
+    } catch(ex) {
+      console.error('Falha ao salvar permissões', ex);
+      err.textContent = ex.message === 'sessao' ? 'Sua sessão expirou. Saia, entre de novo como Administrador e salve outra vez.' : 'Não salvou. Confira a internet e tente de novo.';
+    }
+    b.disabled = false;
+  };
+}
 // GA (Gestor de Área) — login próprio, só pra escrever Justificativa com autoria registrada,
 // restrito aos colaboradores da PRÓPRIA área (ver campoJustEhEditavelPara). Não é Admin: não
 // anexa Base/Hierarquia, não apaga nada — pedido explícito do usuário ("só Justificativa").
@@ -1568,7 +1697,7 @@ async function authLogin(username, password){
     try { await withTimeout(sb.auth.signInWithPassword({ email: SUPABASE_WRITE_EMAIL, password }), 10000, 'login Supabase'); }
     catch(e) { console.error('Não foi possível autenticar no Supabase — escrita sincronizada fica indisponível.', e); }
   }
-  obterTokenFotos(AUTH.currentUser, password).catch(() => {}); // em segundo plano — não atrasa o login
+  obterTokenFotos(AUTH.currentUser, password).catch(() => {}).then(() => carregarMenus()); // em segundo plano — não atrasa o login
   return true;
 }
 function authLogout(){
@@ -5419,6 +5548,9 @@ hierBlocksContainer.addEventListener('click', evt => {
 /* ---------------- recolher/expandir + copiar em todas as seções ---------------- */
 /* ---------------- painel de configurações (login / usuários / importação) ---------------- */
 function updateRoleBadge(){
+  const trocou = PERM.quem !== (AUTH.currentRole || '') + '|' + (AUTH.currentUser || '');
+  aplicarMenus();
+  if (trocou) carregarMenus();
   const badge = document.getElementById('role-badge');
   if (isAdmin()) {
     if (AUTH.supabaseSessionOk === false) {
@@ -5702,6 +5834,12 @@ function renderSettingsPanel(){
 
   const admins = AUTH.users.filter(u => (u.role || 'admin') === 'admin');
   const gaUsers = AUTH.users.filter(u => (u.role || 'admin') === 'ga');
+
+  const gerSec = document.createElement('div');
+  gerSec.className = 'settings-section';
+  gerSec.innerHTML = '<h3>Gerenciador de usuários</h3><p class="settings-note">Defina quais menus cada usuário pode ver.</p><div class="settings-btn-row"><button type="button" class="he-btn primary" id="abrir-gerenciador">Definir quem vê quais menus</button></div>';
+  body.appendChild(gerSec);
+  gerSec.querySelector('#abrir-gerenciador').addEventListener('click', () => { document.getElementById('settings-overlay').classList.remove('show'); abrirGerenciadorUsuarios(); });
 
   const usersSec = document.createElement('div');
   usersSec.className = 'settings-section';
@@ -7224,6 +7362,7 @@ document.getElementById('tab-bar').addEventListener('click', evt => {
   const btn = evt.target.closest('.tab-btn');
   if (!btn) return;
   const alvo = btn.dataset.tab;
+  if (!podeVerMenu(alvo)) return;
   document.querySelectorAll('.tab-btn').forEach(b => { b.classList.toggle('active', b===btn); b.setAttribute('aria-selected', String(b===btn)); });
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-'+alvo));
   activeTab = alvo;

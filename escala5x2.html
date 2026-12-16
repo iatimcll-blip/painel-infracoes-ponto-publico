@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>/* só abre dentro do painel e para quem tem o menu liberado (2026-12-16) */
+(function(){var ok=false;try{ok=window.parent!==window&&typeof window.parent.painelPodeVerMenu==='function'&&window.parent.painelPodeVerMenu('escala5x2')}catch(e){}
+if(!ok){document.documentElement.style.display='none';location.replace(window.parent===window?'index.html':'about:blank')}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel de Escala 5x2 – EC 141/2026</title>
@@ -1707,7 +1710,7 @@ async function aplicarPacotesEscala(serverRows){
 }
 async function syBuscar(inicial){
   if(!SYNC||!SYNC.disponivel()||syBusy)return;
-  let rows;try{rows=await SYNC.ler()}catch(e){syStatus('☁ Sincronização indisponível no servidor',true);return}
+  let rows;try{rows=await SYNC.ler()}catch(e){syStatus(/^(sessao|permissao)$/.test(e&&e.message||'')?'☁ Sua sessão expirou — saia e entre de novo em Configurações do painel':'☁ Sincronização indisponível no servidor',true);return}
   syOk=true;
   const grav=new Set(chavesGravaveis(rows.map(r=>r.chave)));
   let mudou=false;
