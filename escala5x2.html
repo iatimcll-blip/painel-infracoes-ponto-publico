@@ -234,7 +234,7 @@ button.btn{padding:4px 11px;font-size:13px;border-radius:8px}
 .legend{margin:4px 0 0;gap:4px 12px;font-size:11.5px}
 .checks{gap:3px}.checks li{padding:4px 8px;border-radius:8px}
 th{padding:2px 0}th.name,td.name{padding:2px 8px}
-.c{height:22px;font-size:11.5px}.sa{height:22px;line-height:22px}
+.c{height:22px;font-size:11.5px}.c.F,.sa.lock{font-size:10px;letter-spacing:-.2px}.sa{height:22px;line-height:22px}
 small.ct{font-size:10px}
 table.sum th,table.sum td{padding:3px 6px;font-size:12px}
 .cvT td,.cvT th{padding:3px 8px;font-size:12px}.cvT select{padding:2px 5px}
@@ -412,12 +412,12 @@ th.mon:not(.cut-s),td.mon:not(.cut-s){border-left:2px solid var(--acc)!important
 <div class="card fbar"><label for="fGA" style="margin:0;font-size:13px;font-weight:600;color:var(--ink)">Filtrar por GA</label><select id="fGA"></select><label for="fRole" style="margin:0 0 0 6px;font-size:13px;font-weight:600;color:var(--ink)">Cargo / setor</label><select id="fRole"></select><label for="fUF" style="margin:0 0 0 6px;font-size:13px;font-weight:600;color:var(--ink)">UF</label><select id="fUF"></select><label for="fCity" style="margin:0 0 0 6px;font-size:13px;font-weight:600;color:var(--ink)">Cidade</label><select id="fCity"></select><span class="lblEq">Equipes</span><span class="eqf" data-eqf></span><span class="small" id="fInfo"></span></div>
 <div class="card hasact"><button type="button" class="btn sec act" id="btnImgEsc">Copiar imagem</button><h2>Escala de <span class="mt"></span></h2>
 <div class="scroll"><table id="tbl"></table></div>
-<div class="legend"><span><b class="lt">T</b>Trabalho</span><span><b class="F">F</b>Folga</span><span><b class="lcv">C</b>Cobrindo sobreaviso de colega em folga</span><span><b class="lvac">FÉ</b>Férias</span><span><b class="lbad">dia</b>Vermelho: técnicos de infra que se cobrem com folga ou sobreaviso no mesmo dia (ajustar manualmente)</span><span>Toque em uma célula para alternar; a conformidade é recalculada.</span><span>Dias esmaecidos pertencem à semana vizinha e entram no cálculo.</span></div>
+<div class="legend"><span><b class="lt">T</b>Trabalho</span><span><b class="F">DSR</b>Folga (descanso semanal remunerado)</span><span><b class="lcv">C</b>Cobrindo sobreaviso de colega em folga</span><span><b class="lvac">FÉ</b>Férias</span><span><b class="lbad">dia</b>Vermelho: técnicos de infra que se cobrem com folga ou sobreaviso no mesmo dia (ajustar manualmente)</span><span>Toque em uma célula para alternar; a conformidade é recalculada.</span><span>Dias esmaecidos pertencem à semana vizinha e entram no cálculo.</span></div>
 </div>
 <div class="card hasact" id="saCard"><button type="button" class="btn sec act" id="btnImgSa">Copiar imagem</button><h2>Sobreaviso de <span class="mt"></span></h2>
 <p class="hint" style="margin:0 0 8px"><b>Editor:</b> toque na <b>data</b> (cabeçalho) para habilitar ou desabilitar o SA daquele dia para todos; toque na célula de um colaborador em um dia para ligar ou desligar o SA só naquele dia (borda verde = ajuste manual). Para mudar a semana inteira, use a tabela de semanas acima. A escala e a cobertura de folgas se ajustam na hora.</p>
 <div class="scroll"><table id="saTbl"></table></div>
-<div class="legend"><span><b class="lsa">SA</b>Dia de sobreaviso (inclui quem cobre a folga de colega)</span><span>Vazio = sem sobreaviso.</span><span>Coluna riscada = SA desabilitado no dia.</span><span><b style="background:var(--work);color:var(--mut)">F</b>Folga na escala: o SA não pode ser habilitado.</span><span><b class="lcv">SA</b>Azul = SA em dia de cobertura de folga de colega.</span><span><button type="button" class="btn sec" id="btnDayClear" style="padding:4px 10px;font-size:12px">Limpar ajustes por dia</button></span></div></div>
+<div class="legend"><span><b class="lsa">SA</b>Dia de sobreaviso (inclui quem cobre a folga de colega)</span><span>Vazio = sem sobreaviso.</span><span>Coluna riscada = SA desabilitado no dia.</span><span><b style="background:var(--work);color:var(--mut)">DSR</b>Folga na escala: o SA não pode ser habilitado.</span><span><b class="lcv">SA</b>Azul = SA em dia de cobertura de folga de colega.</span><span><button type="button" class="btn sec" id="btnDayClear" style="padding:4px 10px;font-size:12px">Limpar ajustes por dia</button></span></div></div>
 <div class="card"><h2>Resumo por colaborador</h2><div class="scroll"><table class="sum" id="sum"></table></div>
 <div class="btns"><button class="btn sec" id="btnCsv">Copiar CSV</button></div>
 <details id="csvBox" style="display:none;margin-top:10px"><summary class="small">Copie manualmente se o botão não funcionar</summary><textarea id="csvText" readonly></textarea></details>
@@ -843,7 +843,13 @@ if(PAINEL){
 // todos os filtros/listas de A a Z (pedido do usuário, 2026-11-20)
 const azSort=(a,b)=>String(a).localeCompare(String(b),'pt',{sensitivity:'base'});
 GA_LIST.sort(azSort);GO_LIST.sort(azSort);
-const vE=p=>!GA_LOCK||!!(p&&p.ga===GA_LOCK);
+// ÁREAS EXIBIDAS (pedido do usuário, 2026-12-16): o painel mostra só os GAs desta lista. Os demais ficam
+// OCULTOS: continuam guardados no servidor (vão para OUTROS) e nada deles é gravado por aqui.
+// Para voltar a mostrar todo mundo, deixe a lista vazia: const SO_GA=[];
+const SO_GA=['Anderson Barbosa Ferreira'];
+const gaExibido=g=>!SO_GA.length||SO_GA.includes(g);
+const GA_SEL=GA_LIST.filter(gaExibido);
+const vE=p=>!!p&&(!GA_LOCK||p.ga===GA_LOCK)&&gaExibido(p.ga);
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const matchList=(list,v)=>{const n=norm(v);if(!n)return '';return list.find(x=>norm(x)===n)||list.find(x=>norm(x).includes(n))||''};
 const gOpts=(list,sel,ph)=>`<option value="">${ph}</option>`+list.map(x=>`<option value="${esc(x)}"${x===sel?' selected':''}>${esc(x)}</option>`).join('');
@@ -981,7 +987,7 @@ const nameCell=nm=>{const e=emps.find(x=>x.name===nm);const k=teamKey(e);const t
 const ocParts=()=>emps.filter(e=>e.mode!=='off').map(e=>e.name);
 const MODES=[['auto','Rodízio'],['A','Semana sim'],['B','Semana não'],['manual','Manual'],['off','Não participa']];
 const mondaysOf=cal=>cal.days.filter((_,i)=>i%7===0).map(d=>d.date);
-function saveState(){try{localStorage.setItem('escala5x2v2',JSON.stringify({gaMig:true,legMerge,ocMerge:true,fix,vac,subFix,subMig:state.subMig||false,subMig2:state.subMig2||false,imgPre:state.imgPre||false,emps:GA_LOCK?emps.concat(OUTROS.filter(o=>!emps.some(e=>e.name===o.name))):emps,oc,ov,saOff,ocD,cyc:{d:$('cycDay').value,b:$('cycBy').value},ocIn:{inf:{on:$('ocInfOn').checked,sd:$('ocISd').value,st:$('ocISt').value,ed:$('ocIEd').value,et:$('ocIEt').value},fit:$('ocFit').checked,anc:$('ocAnc').value,cov:$('ocCov').checked,on:$('ocOn').checked,alt:$('ocAlt').checked,min:$('ocMin').value,sd:$('ocSd').value,st:$('ocSt').value,ed:$('ocEd').value,et:$('ocEt').value},open:state.open,mw:$('minWeek').value,ms:$('minSat').value,mu:$('minSun').value}))}catch(e){}}
+function saveState(){try{localStorage.setItem('escala5x2v2',JSON.stringify({gaMig:true,legMerge,ocMerge:true,fix,vac,subFix,subMig:state.subMig||false,subMig2:state.subMig2||false,imgPre:state.imgPre||false,emps:todosEmps(),oc,ov,saOff,ocD,cyc:{d:$('cycDay').value,b:$('cycBy').value},ocIn:{inf:{on:$('ocInfOn').checked,sd:$('ocISd').value,st:$('ocISt').value,ed:$('ocIEd').value,et:$('ocIEt').value},fit:$('ocFit').checked,anc:$('ocAnc').value,cov:$('ocCov').checked,on:$('ocOn').checked,alt:$('ocAlt').checked,min:$('ocMin').value,sd:$('ocSd').value,st:$('ocSt').value,ed:$('ocEd').value,et:$('ocEt').value},open:state.open,mw:$('minWeek').value,ms:$('minSat').value,mu:$('minSun').value}))}catch(e){}}
 function readCfg(){
   const [y,m]=($('month').value||'2027-01').split('-').map(Number);
   const names=emps.map(e=>e.name);
@@ -1187,6 +1193,7 @@ function agruparEquipes(list){
 function genNew(){
   padronizarCargos();emps=agruparEquipes(emps);
   const cfg=readCfg();
+  if(!cfg.names.length&&GA_LOCK&&!gaExibido(GA_LOCK)){$('checks').innerHTML='<li class="warn"><span class="ic">!</span><span>A escala da sua área está oculta no momento. Os dados continuam guardados — fale com o administrador.</span></li>';return}
   if(!cfg.names.length){$('checks').innerHTML='<li class="fail"><span class="ic">✕</span><span>Cadastre ou importe ao menos um colaborador.</span></li>';return}
   const cal0=buildCalendar(cfg.year,cfg.month,cfg.cycleStart,cfg.cycleBy);
   if(cfg.ocOn)applyModes(oc,mondaysOf(cal0),repsOf(),cfg.ocMin,cfg.ocAnchor);syncTeams();
@@ -1283,7 +1290,7 @@ function render(){
   $('hoursInfo').innerHTML=Object.values(seen).map(s=>{const dh=dailyHours(s.limit,cfg.acordo);return `<b>${s.label}:</b> ${fmtH(dh)}/dia × 5 = ${fmtH(dh*5)}/semana · ${cfg.entrada}–${timeAdd(cfg.entrada,dh+cfg.intervalo/60)} (com ${cfg.intervalo} min de intervalo)`+(dh>8.001?' · <b>exige acordo/convenção</b>':'')}).join('<br>');
   // table
   let h='<tr><th class="name">Colaborador</th>'+cal.days.map(d=>`<th class="${d.dow===6?'sun ':''}${d.inMonth?'':'out '}${d.dow===0?'mon ':''}${cfg.open[d.dow]?'':'closed'}">${DOW[d.dow]}<small>${fmtD(d.date).slice(0,2)}</small></th>`).join('')+'</tr>';
-  const spM=makeSep();cfg.names.forEach((nm,e)=>{if(!vis(e))return;h+=`<tr${spM(e)}>${nameCell(nm)}`+grid[e].map((x,i)=>{const d=cal.days[i];if(x==='V')return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}"><button type="button" class="c V" disabled title="Férias" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: férias">FÉ</button></td>`;return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}">${cvMap[e+'|'+i]?`<button class="c cv" data-e="${e}" data-i="${i}" title="Cobrindo sobreaviso de ${esc(cvMap[e+'|'+i])}" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: Trabalho, cobrindo o sobreaviso de ${esc(cvMap[e+'|'+i])}">C</button>`:`<button class="c ${x}" data-e="${e}" data-i="${i}" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: ${x==='T'?'Trabalho':'Folga'}">${x}</button>`}</td>`}).join('')+'</tr>'});
+  const spM=makeSep();cfg.names.forEach((nm,e)=>{if(!vis(e))return;h+=`<tr${spM(e)}>${nameCell(nm)}`+grid[e].map((x,i)=>{const d=cal.days[i];if(x==='V')return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}"><button type="button" class="c V" disabled title="Férias" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: férias">FÉ</button></td>`;return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}">${cvMap[e+'|'+i]?`<button class="c cv" data-e="${e}" data-i="${i}" title="Cobrindo sobreaviso de ${esc(cvMap[e+'|'+i])}" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: Trabalho, cobrindo o sobreaviso de ${esc(cvMap[e+'|'+i])}">C</button>`:`<button class="c ${x}" data-e="${e}" data-i="${i}" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: ${x==='T'?'Trabalho':'DSR (folga)'}">${x==='F'?'DSR':x}</button>`}</td>`}).join('')+'</tr>'});
   h+='<tr class="cov"><td class="name">Em serviço</td>'+cal.days.map((d,i)=>{const low=cfg.open[d.dow]&&v.coverage[i]<cfg.minStaff[d.dow];return `<td class="${low?'low ':''}${d.inMonth?'':'out '}${d.dow===0?'mon':''}">${v.coverage[i]}</td>`}).join('')+'</tr>';
   $('tbl').innerHTML=h;marcarSeq6(v);$('tbl').style.setProperty('--minw',(215+cal.days.length*25)+'px');
   state.v=v;state.cvMap=cvMap;
@@ -1315,7 +1322,7 @@ function renderSA(cfg,cal,cv){
   state.saView={};
   cfg.names.forEach((nm,e)=>cal.days.forEach((d,i)=>{const iso=isoD(d.date);if(state.grid[e]&&state.grid[e][i]==='V'){state.saView[e+'|'+i]=-3;return}if(state.grid[e]&&state.grid[e][i]==='F'){state.saView[e+'|'+i]=-1;return}const v=on[nm+'|'+i];if(v&&!offD(iso))state.saView[e+'|'+i]=(v===2&&base[nm+'|'+i]===2&&!(ocD[nm]&&ocD[nm][iso]===1))?2:1}));
   let h='<tr><th class="name">Colaborador</th>'+cal.days.map(d=>{const iso=isoD(d.date),o=offD(iso);return `<th class="${d.dow===6?'sun ':''}${d.inMonth?'':'out '}${d.dow===0?'mon ':''}${o?'saoff':''}"><button type="button" class="dh" data-day="${iso}" aria-pressed="${!o}" title="${o?'SA desabilitado neste dia: toque para habilitar':'Toque para desabilitar o SA neste dia'}">${DOW[d.dow]}<small>${fmtD(d.date).slice(0,2)}</small></button></th>`}).join('')+'</tr>';
-  const spS=makeSep();cfg.names.forEach((nm,e)=>{if(!vis(e))return;h+=`<tr${spS(e)}>${nameCell(nm)}`+cal.days.map((d,i)=>{if(state.grid[e]&&state.grid[e][i]==='V')return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}"><button type="button" class="sa vacb" disabled title="Férias" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: férias">FÉ</button></td>`;if(state.grid[e]&&state.grid[e][i]==='F')return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}"><button type="button" class="sa lock" disabled title="Folga na escala: sobreaviso indisponível" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: folga, sobreaviso indisponível">F</button></td>`;const v=on[nm+'|'+i];const lab=`${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: ${v?'sobreaviso':'sem sobreaviso'}`;return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}">${v&&!offD(isoD(d.date))?`<button type="button" class="sa on${v===2&&base[nm+'|'+i]===2&&!(ocD[nm]&&ocD[nm][isoD(d.date)]===1)?' cvr':''}${ocD[nm]&&ocD[nm][isoD(d.date)]!==undefined?' ovr':''}" data-sa="1" data-base="${base[nm+'|'+i]?1:0}" data-e="${e}" data-i="${i}" title="Toque para desligar o SA neste dia" aria-label="${lab}">SA</button>`:`<button type="button" class="sa${ocD[nm]&&ocD[nm][isoD(d.date)]!==undefined?' ovr':''}" data-sa="1" data-base="${base[nm+'|'+i]?1:0}" data-e="${e}" data-i="${i}" title="Toque para ligar o SA neste dia" aria-label="${lab}"></button>`.replace('class="sa"',offD(isoD(d.date))?'class="sa off"':'class="sa"')}</td>`}).join('')+'</tr>'});
+  const spS=makeSep();cfg.names.forEach((nm,e)=>{if(!vis(e))return;h+=`<tr${spS(e)}>${nameCell(nm)}`+cal.days.map((d,i)=>{if(state.grid[e]&&state.grid[e][i]==='V')return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}"><button type="button" class="sa vacb" disabled title="Férias" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: férias">FÉ</button></td>`;if(state.grid[e]&&state.grid[e][i]==='F')return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}"><button type="button" class="sa lock" disabled title="Folga na escala: sobreaviso indisponível" aria-label="${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: folga, sobreaviso indisponível">DSR</button></td>`;const v=on[nm+'|'+i];const lab=`${esc(nm)}, ${fmtD(d.date)} ${DOW[d.dow]}: ${v?'sobreaviso':'sem sobreaviso'}`;return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}">${v&&!offD(isoD(d.date))?`<button type="button" class="sa on${v===2&&base[nm+'|'+i]===2&&!(ocD[nm]&&ocD[nm][isoD(d.date)]===1)?' cvr':''}${ocD[nm]&&ocD[nm][isoD(d.date)]!==undefined?' ovr':''}" data-sa="1" data-base="${base[nm+'|'+i]?1:0}" data-e="${e}" data-i="${i}" title="Toque para desligar o SA neste dia" aria-label="${lab}">SA</button>`:`<button type="button" class="sa${ocD[nm]&&ocD[nm][isoD(d.date)]!==undefined?' ovr':''}" data-sa="1" data-base="${base[nm+'|'+i]?1:0}" data-e="${e}" data-i="${i}" title="Toque para ligar o SA neste dia" aria-label="${lab}"></button>`.replace('class="sa"',offD(isoD(d.date))?'class="sa off"':'class="sa"')}</td>`}).join('')+'</tr>'});
   h+='<tr class="cov"><td class="name">De sobreaviso</td>'+cal.days.map((d,i)=>{let n=0;if(!offD(isoD(d.date)))cfg.names.forEach(nm=>{if(on[nm+'|'+i])n++});return `<td class="${d.inMonth?'':'out '}${d.dow===0?'mon':''}">${n||''}</td>`}).join('')+'</tr>';
   $('saTbl').innerHTML=h;$('saTbl').style.setProperty('--minw',(215+cal.days.length*25)+'px');
 }
@@ -1395,8 +1402,8 @@ function drawTable(kind){
     if(hasC&&emps[e]&&emps[e].city)tx(fit(emps[e].city+(emps[e].uf?'/'+emps[e].uf:''),NW-(nx-PAD)-6,'500 12px '+FF),nx,y+31,'500 12px '+FF,'#475569');
     cal.days.forEach((d,i)=>{
       const cx=PAD+NW+i*CW+1,w=CW-2;let bg=null,fg=null,txt='',al=d.inMonth?1:.5;
-      if(!sa){const v=grid[e][i];if(state.cvMap[e+'|'+i]){bg='#fed7aa';fg='#9a3412';txt='C'}else if(v==='V'){bg='#ede9fe';fg='#5b21b6';txt='FÉ'}else if(v==='F'){bg='#fee2e2';fg='#b91c1c';txt='F'}else{bg='#1e3a8a';fg='#fff';txt='T'}}
-      else{const v=state.saView[e+'|'+i];if(v===-3){bg='#ede9fe';fg='#5b21b6';txt='FÉ'}else if(v===-1){bg='#fee2e2';fg='#b91c1c';txt='F';al*=.55}else if(v===2){bg='#fed7aa';fg='#9a3412';txt='SA'}else if(v===1){bg='#fde7a7';fg='#6b4200';txt='SA'}}
+      if(!sa){const v=grid[e][i];if(state.cvMap[e+'|'+i]){bg='#fed7aa';fg='#9a3412';txt='C'}else if(v==='V'){bg='#ede9fe';fg='#5b21b6';txt='FÉ'}else if(v==='F'){bg='#fee2e2';fg='#b91c1c';txt='DSR'}else{bg='#1e3a8a';fg='#fff';txt='T'}}
+      else{const v=state.saView[e+'|'+i];if(v===-3){bg='#ede9fe';fg='#5b21b6';txt='FÉ'}else if(v===-1){bg='#fee2e2';fg='#b91c1c';txt='DSR';al*=.55}else if(v===2){bg='#fed7aa';fg='#9a3412';txt='SA'}else if(v===1){bg='#fde7a7';fg='#6b4200';txt='SA'}}
       if(bg){x.globalAlpha=al;rr(cx,y+2,w,RH-4,6,bg);tx(txt,cx+w/2,y+RH/2+.5,'700 '+(txt.length>1?'10':'11')+'px '+FF,fg,'center');x.globalAlpha=1}
     });
   });
@@ -1420,8 +1427,8 @@ function drawTable(kind){
   // legenda
   const ly=yc+RH+FT/2;let lx=PAD+8;
   const chip=(l,bg,fg,desc)=>{rr(lx,ly-9,l.length>1?26:20,18,5,bg);tx(l,lx+(l.length>1?13:10),ly+.5,'700 10px '+FF,fg,'center');lx+=(l.length>1?26:20)+6;tx(desc,lx,ly+.5,'400 11px '+FF,'#64748b');x.font='400 11px '+FF;lx+=x.measureText(desc).width+16};
-  if(!sa){chip('T','#1e3a8a','#fff','Trabalho');chip('F','#fee2e2','#b91c1c','Folga');chip('C','#fed7aa','#9a3412','Cobrindo sobreaviso de colega');if(rows.some(e=>state.grid[e].includes('V')))chip('FÉ','#ede9fe','#5b21b6','Férias')}
-  else{chip('SA','#fde7a7','#6b4200','Sobreaviso');chip('SA','#fed7aa','#9a3412','Cobertura de folga');chip('F','#fee2e2','#b91c1c','Folga (indisponível)');if(rows.some(e=>state.grid[e].includes('V')))chip('FÉ','#ede9fe','#5b21b6','Férias')}
+  if(!sa){chip('T','#1e3a8a','#fff','Trabalho');chip('DSR','#fee2e2','#b91c1c','Folga');chip('C','#fed7aa','#9a3412','Cobrindo sobreaviso de colega');if(rows.some(e=>state.grid[e].includes('V')))chip('FÉ','#ede9fe','#5b21b6','Férias')}
+  else{chip('SA','#fde7a7','#6b4200','Sobreaviso');chip('SA','#fed7aa','#9a3412','Cobertura de folga');chip('DSR','#fee2e2','#b91c1c','Folga (indisponível)');if(rows.some(e=>state.grid[e].includes('V')))chip('FÉ','#ede9fe','#5b21b6','Férias')}
   return cv;
 }
 async function copyImage(kind,btn){
@@ -1543,7 +1550,7 @@ function renderEmps(){
   $('empCount').textContent='('+emps.length+')';
   const spE=makeSep();
   const nVis=emps.filter(empFiltOk).length;if($('efInfo'))$('efInfo').textContent=nVis===emps.length?'':'Mostrando '+nVis+' de '+emps.length;
-  $('empList').innerHTML=emps.map((p,i)=>`<li${spE(i)}${empFiltOk(p)?'':' hidden'}><input type="text" class="nm" data-i="${i}" value="${esc(p.name)}" aria-label="Nome do colaborador ${i+1}"><select class="role" data-i="${i}" aria-label="Cargo de ${esc(p.name)}">${cargoOpts(p.role)}</select><input type="text" class="team" data-i="${i}" value="${isInfra(p)?'':esc(p.team||'')}" placeholder="${isInfra(p)?'Sem equipe':'Equipe'}" maxlength="12"${isInfra(p)?' disabled title="Técnicos de infraestrutura não formam equipe"':''} aria-label="Equipe de ${esc(p.name)}"><select class="uf" data-i="${i}" aria-label="UF de ${esc(p.name)}">${ufOpts(p.uf||'')}</select><select class="city" data-i="${i}" aria-label="Cidade de ${esc(p.name)}">${cityOpts(p.uf||'',p.city||'')}</select><select class="ga" data-i="${i}"${GA_LOCK?' disabled':''} aria-label="GA de ${esc(p.name)}">${gOpts(GA_LIST,p.ga,'GA: —')}</select><select class="go" data-i="${i}" aria-label="GO de ${esc(p.name)}">${gOpts(GO_LIST,p.go,'GO: —')}</select><select class="mode" data-i="${i}" aria-label="Sobreaviso de ${esc(p.name)}">${MODES.map(([v,l])=>`<option value="${v}"${(p.mode||'auto')===v?' selected':''}>${l}</option>`).join('')}</select><button type="button" class="xbtn" data-i="${i}" aria-label="Remover ${esc(p.name)}">✕</button></li>`).join('');
+  $('empList').innerHTML=emps.map((p,i)=>`<li${spE(i)}${empFiltOk(p)?'':' hidden'}><input type="text" class="nm" data-i="${i}" value="${esc(p.name)}" aria-label="Nome do colaborador ${i+1}"><select class="role" data-i="${i}" aria-label="Cargo de ${esc(p.name)}">${cargoOpts(p.role)}</select><input type="text" class="team" data-i="${i}" value="${isInfra(p)?'':esc(p.team||'')}" placeholder="${isInfra(p)?'Sem equipe':'Equipe'}" maxlength="12"${isInfra(p)?' disabled title="Técnicos de infraestrutura não formam equipe"':''} aria-label="Equipe de ${esc(p.name)}"><select class="uf" data-i="${i}" aria-label="UF de ${esc(p.name)}">${ufOpts(p.uf||'')}</select><select class="city" data-i="${i}" aria-label="Cidade de ${esc(p.name)}">${cityOpts(p.uf||'',p.city||'')}</select><select class="ga" data-i="${i}"${GA_LOCK?' disabled':''} aria-label="GA de ${esc(p.name)}">${gOpts(GA_SEL,p.ga,'GA: —')}</select><select class="go" data-i="${i}" aria-label="GO de ${esc(p.name)}">${gOpts(GO_LIST,p.go,'GO: —')}</select><select class="mode" data-i="${i}" aria-label="Sobreaviso de ${esc(p.name)}">${MODES.map(([v,l])=>`<option value="${v}"${(p.mode||'auto')===v?' selected':''}>${l}</option>`).join('')}</select><button type="button" class="xbtn" data-i="${i}" aria-label="Remover ${esc(p.name)}">✕</button></li>`).join('');
 }
 ['efGO','efGA','efUF','efCity'].forEach(id=>$(id)&&$(id).addEventListener('change',()=>{const k={efGO:'go',efGA:'ga',efUF:'uf',efCity:'city'}[id];EF[k]=$(id).value;if(k==='uf')EF.city='';renderEmps()}));
 $('efClear')&&$('efClear').addEventListener('click',()=>{EF.go=EF.uf=EF.city='';if(!GA_LOCK)EF.ga='';renderEmps()});
@@ -1569,7 +1576,7 @@ let syTimer=null,syBusy=false,syAplicando=false,syOk=false,syErro='';
 // fica na própria fatia no servidor (dados.importacoes), para nunca reaplicar por cima de ajustes manuais
 var IMPORTS={};try{IMPORTS=JSON.parse(localStorage.getItem('escala5x2imports')||'{}')||{}}catch(e){}
 const salvarImports=()=>{try{localStorage.setItem('escala5x2imports',JSON.stringify(IMPORTS))}catch(e){}};
-const PACOTES_ESCALA=['assets/escala-rh-2026-12-15-v2.json','assets/escala-rh-2026-12-15-v3-miguel.json'];
+const PACOTES_ESCALA=['assets/escala-rh-2026-12-15-v2.json','assets/escala-rh-2026-12-15-v3-miguel.json','assets/escala-dsr-2026-12-16-anderson.json'];
 // havia escala salva NESTE navegador antes desta abertura? (o GA pode ter trabalhado nela antes
 // da sincronização existir) — lido antes de qualquer gravação desta abertura
 const HAD_LOCAL=(()=>{try{return !!localStorage.getItem('escala5x2v2')}catch(e){return false}})();
@@ -1579,7 +1586,7 @@ const BKP_KEY='escala5x2bkp';
 function bkpLer(){try{return JSON.parse(localStorage.getItem(BKP_KEY)||'{}')||{}}catch(e){return{}}}
 function bkpGuardar(ch,f){if(!f||!f.emps||!f.emps.length)return;const b=bkpLer();b[ch]={em:new Date().toISOString(),dados:f};try{localStorage.setItem(BKP_KEY,JSON.stringify(b))}catch(e){}}
 function stable(v){if(Array.isArray(v))return '['+v.map(stable).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';return JSON.stringify(v===undefined?null:v)}
-function todosEmps(){return GA_LOCK?emps.concat(OUTROS.filter(o=>!emps.some(e=>e.name===o.name))):emps.slice()}
+function todosEmps(){return emps.concat(OUTROS.filter(o=>!emps.some(e=>e.name===o.name)))}
 const chaveDe=p=>(p&&p.ga&&GA_LIST.includes(p.ga))?chaveGA(p.ga):'geral';
 function fatia(ch){
   const lst=agruparEquipes(todosEmps().filter(p=>chaveDe(p)===ch));
@@ -1614,9 +1621,10 @@ function travarParams(){
 }
 function chavesGravaveis(serverChaves){
   if(!SYNC||!SYNC.podeGravar())return [];
-  if(GA_LOCK)return [chaveGA(GA_LOCK)];
+  if(GA_LOCK)return gaExibido(GA_LOCK)?[chaveGA(GA_LOCK)]:[];
   if(!PAINEL||PAINEL.role!=='admin')return [];
-  const s=new Set(['geral',...todosEmps().map(chaveDe),...(serverChaves||[]),...Object.keys(SY.sent)]);return [...s];
+  const s=new Set(['geral',...todosEmps().map(chaveDe),...(serverChaves||[]),...Object.keys(SY.sent)]);return [...s].filter(ch=>ch==='geral'||!SO_GA.length||SO_GA.some(g=>chaveGA(g)===ch)); // área oculta nunca é gravada
+
 }
 function aplicarFatia(ch,d){
   d=d||{};
@@ -1635,7 +1643,7 @@ function aplicarFatia(ch,d){
   vac=vac.filter(v=>!saem.has(v.name)&&!nm.has(v.name)).concat((Array.isArray(d.vac)?d.vac:[]).filter(v=>v&&nm.has(v.name)&&v.s&&v.e));
   if(ch==='geral'&&Array.isArray(d.saOff)){saOff=d.saOff.slice();if(state.cfg)state.cfg.saOff=new Set(saOff)}
   const juntos=resto.concat(novos);
-  if(GA_LOCK){emps=agruparEquipes(juntos.filter(p=>p.ga===GA_LOCK));OUTROS=juntos.filter(p=>p.ga!==GA_LOCK)}else emps=agruparEquipes(juntos);
+  emps=agruparEquipes(juntos.filter(vE));OUTROS=juntos.filter(p=>!vE(p));
   if(ch==='geral'&&d.params)aplicarParams(d.params);
   if(Array.isArray(d.importacoes)){IMPORTS[ch]=[...new Set([...(IMPORTS[ch]||[]),...d.importacoes])];salvarImports()}
 }
@@ -1694,7 +1702,7 @@ async function aplicarPacotesEscala(serverRows){
       console.info('Escala 5X2: lançamento '+pac.id+' aplicado em '+ch+' ('+n+' colaboradores).');
     }
   }
-  if(aplicou){if(state.cfg)state.cfg.ocDayOv=ocD;_saveState0();renderEmps();if(state.cal)genNew();else render()}
+  if(aplicou){if(state.cfg)state.cfg.ocDayOv=ocD;_saveState0();renderEmps();if(state.cal||emps.length)genNew();else render()}
   return aplicou;
 }
 async function syBuscar(inicial){
@@ -1723,7 +1731,7 @@ async function syBuscar(inicial){
     });
     sySave();
   }finally{syAplicando=false}
-  if(mudou){_saveState0();renderEmps();if(state.cal)genNew();else render()}
+  if(mudou){_saveState0();renderEmps();if(state.cal||emps.length)genNew();else render()}
   if(!SYNC.podeGravar())syStatus(PAINEL&&PAINEL.role==='ga'?'☁ Sua sessão expirou — saia e entre de novo com seu acesso para sincronizar':'☁ Atualizado às '+hhmm()+' (somente leitura — entre com seu acesso para editar)',PAINEL&&PAINEL.role==='ga');
   else if(!syErro)syStatus('☁ Sincronizado às '+hhmm());
   try{if(await aplicarPacotesEscala(rows))syStatus('☁ Escala do RH lançada · sincronizando…')}catch(e){console.error('Escala 5X2: falha ao aplicar lançamento',e)}
@@ -1742,7 +1750,7 @@ document.addEventListener('click',ev=>{
   const r=ev.target.closest&&ev.target.closest('[data-bkp]');
   if(r){const ch=r.dataset.bkp,b=bkpLer()[ch];if(!b)return;if(!confirm('Restaurar a versão deste navegador para '+(ch==='geral'?'sem GA':ch.slice(3))+'? Ela substitui a atual e é enviada ao servidor.'))return;
     syAplicando=true;try{aplicarFatia(ch,b.dados)}finally{syAplicando=false}
-    renderEmps();if(state.cal)genNew();else render();saveState();say('impMsg','Cópia de segurança restaurada e enviada para sincronizar.');return}
+    renderEmps();if(state.cal||emps.length)genNew();else render();saveState();say('impMsg','Cópia de segurança restaurada e enviada para sincronizar.');return}
   const d=ev.target.closest&&ev.target.closest('[data-bkpdel]');
   if(d){try{localStorage.removeItem(BKP_KEY)}catch(e){}renderBkp()}
 });
@@ -1886,7 +1894,8 @@ function say(id,txt,err){const el=$(id);el.textContent=txt;el.className='msg'+(e
 function addEmp(name,role,sob,ga,go,team,city,uf){/* sob = modo */
   if(GA_LOCK){ga=GA_LOCK;go=GA_GO[GA_LOCK]||go||''}
   name=normName(name);if(!name)return 'vazio';
-  if(emps.some(e=>e.name.toLowerCase()===name.toLowerCase()))return 'dup';
+  if(emps.concat(OUTROS).some(e=>e.name.toLowerCase()===name.toLowerCase()))return 'dup';
+  if(!gaExibido(ga||''))return 'ga';
   emps.push({name,role:cargoPadrao(normName(role||'')),sob:sob!=='off',mode:sob||'auto',ga:ga||'',go:go||(ga&&GA_GO[ga])||'',team:/infra/i.test(role||'')?'':normName(team||''),...(()=>{const r=canonCity(normName(city||''),String(uf||'').toUpperCase().trim());return{city:r.city,uf:UFS.includes(r.uf)?r.uf:''}})()});return 'ok';
 }
 function splitLine(line){
@@ -1922,6 +1931,7 @@ function importRows(rows,mode){
     const cargoP=cargoPadrao(cargo);if(cargo&&!CARGOS.includes(cargoP))e.push('Cargo "'+cargo+'" inválido (use '+CARGOS.join(', ')+')');
     const sobK=norm(sob);if(!(sobK in SOB_IMP))e.push('Sobreaviso "'+sob+'" inválido (use vazio, A, B, manual ou não)');
     const gaM=ga?matchList(GA_LIST,ga):'';if(ga&&!gaM)e.push('GA "'+ga+'" não encontrado na lista de GAs');
+    if(gaM&&!gaExibido(gaM))e.push('a área do GA '+gaM+' está oculta no painel');
     if(gaM&&GA_LOCK&&gaM!==GA_LOCK)e.push('pertence ao GA '+gaM+' — você só pode importar colaboradores da sua área ('+GA_LOCK+')');
     const goM=go?matchList(GO_LIST,go):'';if(go&&!goM)e.push('GO "'+go+'" não encontrado na lista de GOs');
     const ufU=uf.toUpperCase();if(uf&&!UFS.includes(ufU))e.push('UF "'+uf+'" inválida (use MA, PA ou PI)');
@@ -1929,7 +1939,7 @@ function importRows(rows,mode){
     const nk=normName(nome).toLowerCase();
     if(nome){if(nomesArq.has(nk))e.push('nome repetido na planilha (também na linha '+nomesArq.get(nk)+')');else nomesArq.set(nk,n)}
     if(nome&&gaM){
-      const outro=(GA_LOCK?OUTROS:emps).find(x=>x.name.toLowerCase()===nk&&x.ga&&x.ga!==gaM);
+      const outro=emps.concat(OUTROS).find(x=>x.name.toLowerCase()===nk&&x.ga&&x.ga!==gaM);
       if(outro)e.push('já está cadastrado no GA '+outro.ga+' — só esse GA (ou o administrador) pode alterá-lo');
     }
     if(e.length)errs.push('Linha '+n+' '+quem+': '+e.join('; ')+'.');
@@ -1948,7 +1958,7 @@ $('newUF').addEventListener('change',()=>{$('newCity').innerHTML=cityOpts($('new
 $('addForm').addEventListener('submit',ev=>{
   ev.preventDefault();const r=addEmp($('newName').value,$('newRole').value,'auto',$('newGA').value,$('newGO').value,$('newTeam').value,$('newCity').value,$('newUF').value);
   if(r==='ok'){say('addMsg','Colaborador cadastrado.');$('newName').value='';$('newRole').value='';$('newGA').value=GA_LOCK||'';$('newGO').value=(GA_LOCK&&GA_GO[GA_LOCK])||'';$('newTeam').value='';$('newUF').value='';$('newCity').innerHTML=cityOpts('','');afterRoster();$('newName').focus()}
-  else say('addMsg',r==='dup'?'Já existe um colaborador com esse nome.':'Informe o nome.',true);
+  else say('addMsg',r==='dup'?'Já existe um colaborador com esse nome.':r==='ga'?'Selecione o GA.':'Informe o nome.',true);
 });
 $('empList').addEventListener('change',ev=>{
   const i=+ev.target.dataset.i;if(isNaN(i))return;
@@ -2001,7 +2011,7 @@ $('impFile').addEventListener('change',async ev=>{
 function modelRows(){
   const gas=[...new Set(emps.map(e=>e.ga||''))].sort(azSort);
   const L=gas.flatMap(g=>agruparEquipes(emps.filter(e=>(e.ga||'')===g))).map(e=>[e.name,e.role||'',SOB_EXP[e.mode||'auto']||'',e.ga||'',e.go||'',e.team||'',e.city||'',e.uf||'']);
-  if(!L.length)L.push(['# Exemplo (apague esta linha): Maria Silva','Técnico de Rede Externa','',GA_LOCK||GA_LIST[0]||'',(GA_LOCK&&GA_GO[GA_LOCK])||GO_LIST[0]||'','E1','Teresina','PI']);
+  if(!L.length)L.push(['# Exemplo (apague esta linha): Maria Silva','Técnico de Rede Externa','',GA_LOCK||GA_SEL[0]||'',(GA_LOCK&&GA_GO[GA_LOCK])||GO_LIST[0]||'','E1','Teresina','PI']);
   return[IMP_COLS.slice()].concat(L);
 }
 function modelTxt(){return modelRows().map(r=>r.map(x=>/[;"\n]/.test(x)?'"'+String(x).replace(/"/g,'""')+'"':x).join(';')).join('\n')}
@@ -2017,10 +2027,10 @@ async function exportarEscala(){
     const dd=d=>fmtD(d.date)+' '+DOW[d.dow]+(d.inMonth?'':' *');
     const info=e=>{const p=emps[e]||{};return[teamKey(p)||'',cfg.names[e],p.role||'',p.city||'',p.uf||'',p.ga||'']};
     const cab=['Equipe','Colaborador','Cargo','Cidade','UF','GA'];
-    const cod=(e,i)=>{const v=grid[e][i];if(v==='V')return'FÉ';if(v==='F')return'F';if(state.cvMap&&state.cvMap[e+'|'+i])return'C';return'T'};
+    const cod=(e,i)=>{const v=grid[e][i];if(v==='V')return'FÉ';if(v==='F')return'DSR';if(state.cvMap&&state.cvMap[e+'|'+i])return'C';return'T'};
     const sa=(e,i)=>cfg.ocOn&&saDiaOn(cfg.names[e],i);
     const ciclo=fmtD(cal.cStart)+'/'+cal.cStart.getUTCFullYear()+' a '+fmtD(cal.cEnd)+'/'+cal.cEnd.getUTCFullYear();
-    const topo=[['Escala 5X2 — ciclo '+ciclo],['Legenda: T = trabalho · F = folga · FÉ = férias · C = cobrindo sobreaviso de colega · +SA = dia de sobreaviso · * = dia fora do ciclo'],[]];
+    const topo=[['Escala 5X2 — ciclo '+ciclo],['Legenda: T = trabalho · DSR = folga · FÉ = férias · C = cobrindo sobreaviso de colega · +SA = dia de sobreaviso · * = dia fora do ciclo'],[]];
     const esc=topo.concat([cab.concat(cal.days.map(dd))],rows.map(e=>info(e).concat(cal.days.map((d,i)=>cod(e,i)+(sa(e,i)?' +SA':'')))));
     const w1=X.utils.aoa_to_sheet(esc);w1['!cols']=[{wch:7},{wch:34},{wch:24},{wch:16},{wch:4},{wch:30}].concat(cal.days.map(()=>({wch:8})));
     w1['!freeze']={xSplit:2,ySplit:4};X.utils.book_append_sheet(wb,w1,'Escala');
@@ -2062,7 +2072,7 @@ $('btnDlModel').onclick=async()=>{
       ['Cidade','Sim','Cidade da UF informada (com acento, ex.: São Luís).'],
       ['UF','Sim','MA, PA ou PI'],[],
       ['Importar','','Em "Importar lista", escolha este arquivo (.xlsx). Se faltar alguma informação, nada é importado e aparece a lista do que corrigir.'],[],
-      ['GAs válidos'],...(GA_LOCK?[GA_LOCK]:GA_LIST).map(g=>['',g]),[],['GOs válidos'],...GO_LIST.map(g=>['',g])];
+      ['GAs válidos'],...(GA_LOCK?[GA_LOCK]:GA_SEL).map(g=>['',g]),[],['GOs válidos'],...GO_LIST.map(g=>['',g])];
     const wi=X.utils.aoa_to_sheet(ins);wi['!cols']=[{wch:14},{wch:42},{wch:95}];X.utils.book_append_sheet(wb,wi,'Instruções');
     const out=X.write(wb,{bookType:'xlsx',type:'array'});
     baixarBlob(base+'.xlsx',new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
@@ -2126,9 +2136,9 @@ function showView(v){
 }
 $('tabMain').onclick=()=>showView('principal');$('tabSec').onclick=()=>showView('secundario');
 window.addEventListener('hashchange',()=>showView(location.hash==='#secundario'?'secundario':'principal'));
-$('newGA').innerHTML=gOpts(GA_LIST,'','Selecione o GA');$('newGO').innerHTML=gOpts(GO_LIST,'','Selecione o GO');$('newRole').innerHTML=cargoOpts('','Selecione o cargo');if(GA_LOCK){$('newGA').value=GA_LOCK;$('newGA').disabled=true;if(GA_GO[GA_LOCK])$('newGO').value=GA_GO[GA_LOCK]}
+$('newGA').innerHTML=gOpts(GA_SEL,'','Selecione o GA');$('newGO').innerHTML=gOpts(GO_LIST,'','Selecione o GO');$('newRole').innerHTML=cargoOpts('','Selecione o cargo');if(GA_LOCK){$('newGA').value=GA_LOCK;$('newGA').disabled=true;if(GA_GO[GA_LOCK])$('newGO').value=GA_GO[GA_LOCK]}
 $('newGA').addEventListener('change',()=>{const g=GA_GO[$('newGA').value];if(g)$('newGO').value=g});
-$('fGA').innerHTML=GA_LOCK?`<option value="${esc(GA_LOCK)}">${esc(GA_LOCK)}</option>`:'<option value="">Todos os GAs</option>'+GA_LIST.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')+'<option value="__none">Sem GA</option>';if(GA_LOCK){$('fGA').value=GA_LOCK;$('fGA').disabled=true;$('fGA2').disabled=true}
+$('fGA').innerHTML=GA_LOCK?`<option value="${esc(GA_LOCK)}">${esc(GA_LOCK)}</option>`:'<option value="">Todos os GAs</option>'+GA_SEL.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')+(SO_GA.length?'':'<option value="__none">Sem GA</option>');if(GA_LOCK){$('fGA').value=GA_LOCK;$('fGA').disabled=true;$('fGA2').disabled=true}
 $('fGA').addEventListener('change',()=>{mirrorFilters();if(state.grid)render()});FIDS.forEach(id=>$(id+'2').addEventListener('change',()=>{$(id).value=$(id+'2').value;$(id).dispatchEvent(new Event('change'))}));$('fRole').addEventListener('change',()=>{mirrorFilters();if(state.grid)render()});$('fCity').addEventListener('change',()=>{mirrorFilters();if(state.grid)render()});$('fUF').addEventListener('change',()=>{mirrorFilters();if(state.grid)render()});
 (function init(){
   const now=new Date();let y=now.getFullYear(),m=now.getMonth()+2;if(m>12){m-=12;y++}
@@ -2176,8 +2186,9 @@ if(s.oc&&typeof s.oc==='object')oc=s.oc;if(s.ov&&typeof s.ov==='object')ov=s.ov;
   }catch(e){}
   if(!state.subMig){const v=emps.find(e=>/^vagner/i.test(e.name)),w=emps.find(e=>/^waldec/i.test(e.name));if(v&&w&&!subFix[v.name])subFix[v.name]=w.name;state.subMig=true}
   if(!state.subMig2){const v=emps.find(e=>/^vagner/i.test(e.name)),w=emps.find(e=>/^waldec/i.test(e.name));if(v&&w&&!subFix[w.name])subFix[w.name]=v.name;state.subMig2=true}
-  if(GA_LOCK){OUTROS=emps.filter(e=>e.ga!==GA_LOCK);emps=emps.filter(e=>e.ga===GA_LOCK);['btnSample','btnPre'].forEach(id=>{$(id).hidden=true});$('fGA').value=GA_LOCK}
-  buildChips();renderEmps();if(!state.imgPre&&!GA_LOCK)applyPreset();else genNew();showView(location.hash==='#secundario'?'secundario':'principal');travarParams();setTimeout(syncIniciar,400);
+  OUTROS=emps.filter(e=>!vE(e));emps=emps.filter(vE);if(SO_GA.length)['btnSample','btnPre'].forEach(id=>{$(id).hidden=true});
+  if(GA_LOCK){['btnSample','btnPre'].forEach(id=>{$(id).hidden=true});$('fGA').value=GA_LOCK}
+  buildChips();renderEmps();if(!state.imgPre&&!GA_LOCK&&!SO_GA.length)applyPreset();else genNew();showView(location.hash==='#secundario'?'secundario':'principal');travarParams();setTimeout(syncIniciar,400);
 })();
 </script>
 </body>
